@@ -35,6 +35,9 @@ export function renderMarkdown(digest: Digest, options: ViewOptions = {}): Markd
           const status = lesson.statusLabel === '' ? '' : ` (${lesson.statusLabel})`;
           const rooms = lesson.rooms === '' ? '' : ` · ${lesson.rooms}`;
           out.push(`- ${lesson.time} ${lesson.subject}${status}${rooms}`);
+          if (lesson.gapAfter !== undefined) {
+            out.push(`- ${lesson.gapAfter.time} _${lesson.gapAfter.label}_`);
+          }
         }
         out.push('');
       }

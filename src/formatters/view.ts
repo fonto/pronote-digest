@@ -10,6 +10,15 @@ interface LessonView {
   rooms: string;
   status: Lesson['status'];
   statusLabel: string;
+  /** Trou qui suit ce cours (pause déjeuner ou heure sans cours), sinon undefined. */
+  gapAfter: GapView | undefined;
+}
+
+interface GapView {
+  kind: 'lunch' | 'free';
+  /** « 12:00–14:00 ». */
+  time: string;
+  label: string;
 }
 
 interface HomeworkView {
@@ -62,7 +71,34 @@ export function sanitizeTeacherHtml(html: string): string {
   });
 }
 
-function lessonView(lesson: Lesson): LessonView {
+/** Écart minimal pour afficher un trou : exclut la récréation. */
+const GAP_MIN_MS = 45 * 60_000;
+
+/**
+ * Trous d'au moins 45 min entre deux cours non annulés, indexés par la fin du cours qui les précède.
+ * Le premier qui commence entre 11:00 et 14:00 est la pause déjeuner.
+ */
+function gaps(lessons: Lesson[]): Map<string, GapView> {
+  const active = lessons.filter((l) => l.status !== 'cancelled');
+  const out = new Map<string, GapView>();
+  let lunchFound = false;
+  for (let i = 0; i + 1 < active.length; i++) {
+    const end = active[i]?.end ?? '';
+    const next = active[i + 1]?.start ?? '';
+    if (Date.parse(next) - Date.parse(end) < GAP_MIN_MS) continue;
+    const hm = timeHM(end);
+    const lunch: boolean = !lunchFound && hm >= '11:00' && hm < '14:00';
+    if (lunch) lunchFound = true;
+    out.set(end, {
+      kind: lunch ? 'lunch' : 'free',
+      time: timeRange(end, next),
+      label: lunch ? 'Pause déjeuner' : 'Pas de cours',
+    });
+  }
+  return out;
+}
+
+function lessonView(lesson: Lesson, gapsByEnd: Map<string, GapView>): LessonView {
   return {
     time: timeRange(lesson.start, lesson.end),
     subject: lesson.subject,
@@ -70,6 +106,7 @@ function lessonView(lesson: Lesson): LessonView {
     rooms: lesson.rooms.join(', '),
     status: lesson.status,
     statusLabel: STATUS_LABEL[lesson.status],
+    gapAfter: lesson.status === 'cancelled' ? undefined : gapsByEnd.get(lesson.end),
   };
 }
 
@@ -84,6 +121,7 @@ function homeworkView(hw: Homework): HomeworkView {
 }
 
 function childView(child: ChildDigest): ChildView {
+  const gapsByEnd = gaps(child.lessons);
   return {
     name: child.name,
     noSchool: child.flags.noSchool,
@@ -91,7 +129,7 @@ function childView(child: ChildDigest): ChildView {
     hasSport: child.flags.hasSport,
     firstStart: child.flags.firstStart === undefined ? undefined : timeHM(child.flags.firstStart),
     lastEnd: child.flags.lastEnd === undefined ? undefined : timeHM(child.flags.lastEnd),
-    lessons: child.lessons.map(lessonView),
+    lessons: child.lessons.map((l) => lessonView(l, gapsByEnd)),
     homework: child.homework.map(homeworkView),
   };
 }

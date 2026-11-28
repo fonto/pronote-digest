@@ -38,6 +38,30 @@ describe('renderEmail – planning', () => {
     expect(mail.html).toContain('Journée 08:00 – 17:00');
   });
 
+  it('affiche la pause déjeuner sur une ligne à part', async () => {
+    const mail = await renderEmail(planning());
+    expect(mail.html).toContain('class="gap-lunch"');
+    expect(mail.html).toContain('12:00–14:00');
+    expect(mail.html).toContain('11:35–14:00');
+    expect(mail.text).toContain('Pause déjeuner');
+  });
+
+  it('signale un trou hors déjeuner, y compris créé par un cours annulé', async () => {
+    const digest = planning();
+    const lesson = digest.children[0]?.lessons[1];
+    if (lesson !== undefined) lesson.status = 'cancelled';
+    const mail = await renderEmail(digest);
+    expect(mail.html).toContain('class="gap-free"');
+    expect(renderMarkdown(digest).markdown).toContain(
+      '- 08:00–08:55 ACC. PERSO. FRANCAIS · S109\n- 08:55–10:10 _Pas de cours_\n- 08:55–09:50 FRANCAIS (Annulé)',
+    );
+  });
+
+  it('n’affiche pas de pause déjeuner sur une matinée seule', async () => {
+    const mail = await renderEmail(planning('2026-09-01'));
+    expect(mail.html).not.toContain('Pause déjeuner');
+  });
+
   it('marque les cours annulés', async () => {
     const mail = await renderEmail(planning('2026-09-02'));
     expect(mail.html).toContain('(Annulé)');
@@ -99,6 +123,13 @@ describe('renderMarkdown', () => {
     expect(md.markdown).not.toContain('&amp;');
     expect(md.markdown).toContain(
       '- 08:00–08:55 ACC. PERSO. FRANCAIS · S109\n- 08:55–09:50 FRANCAIS · S109',
+    );
+  });
+
+  it('insère la pause déjeuner entre le matin et l’après-midi', () => {
+    const md = renderMarkdown(planning('2026-09-02'));
+    expect(md.markdown).toContain(
+      '- 11:05–12:00 ANGLAIS LV1 · S204\n- 12:00–13:00 _Pause déjeuner_\n- 13:00–14:55 ED.PHYSIQUE & SPORT.',
     );
   });
 

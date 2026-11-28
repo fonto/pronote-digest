@@ -14,6 +14,8 @@ export const EMAIL_TEMPLATE = `<mjml>
       .badge-warn { background: #fff3cd; color: #7a5b00; }
       .badge-info { background: #e3f2fd; color: #0b4f8a; }
       td.time { white-space: nowrap; }
+      .gap-lunch td { background: #fff3cd; color: #7a5b00; font-style: italic; }
+      .gap-free td { background: #f4f6f8; color: #616e7c; font-style: italic; }
     </mj-style>
   </mj-head>
   <mj-body background-color="#f4f6f8">
@@ -67,6 +69,12 @@ export const EMAIL_TEMPLATE = `<mjml>
             <td><%= lesson.teachers %></td>
             <td><%= lesson.rooms %></td>
           </tr>
+<% if (lesson.gapAfter) { %>
+          <tr class="gap-<%= lesson.gapAfter.kind %>">
+            <td class="time"><%= lesson.gapAfter.time %></td>
+            <td colspan="3"><%= lesson.gapAfter.label %></td>
+          </tr>
+<% } %>
 <% } %>
         </mj-table>
 <% } %>
